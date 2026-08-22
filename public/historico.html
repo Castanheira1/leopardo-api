@@ -111,10 +111,9 @@
 
     <script src="app.js"></script>
     <script>
-    (async function () {
-        const ok = await bootAuth();
-        if (!ok) return;
-
+    // Escopo GLOBAL de propósito: o botão "Sair" e o "ver(...)" da lista usam
+    // handler inline (onclick), que só enxerga função global. A espera pela
+    // sessão durável fica só no boot, no fim do arquivo.
     async function carregar() {
         const r = await fetchWithAuth('/api/viagens');
         const viagens = await r.json();
@@ -174,8 +173,12 @@
         return false;
     }
 
-    instalarGuardaVoltar(fecharCamadaVoltar, { bloquearSaida: false });
-    carregar();
+    // Boot: espera a sessão durável (Preferences no nativo) antes de checar auth.
+    (async function () {
+        const ok = await bootAuth();
+        if (!ok) return;
+        instalarGuardaVoltar(fecharCamadaVoltar, { bloquearSaida: false });
+        carregar();
     })();
     </script>
 </body>
