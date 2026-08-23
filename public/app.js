@@ -20,29 +20,35 @@ function aplicarSaudacaoUsuario(el, nome) {
 // opts.superOnly: só dono (user.super_admin do servidor; fallback matrícula 900000).
 //   Admin de canteiro (000000) NÃO é dono → redirectAdmin || admin.html.
 // opts.redirectAdmin: destino se superOnly falhar.
-/** Aguarda a sessão durável (Preferences no nativo) antes de checkAuth. */
+/**
+ * Aguarda a sessão durável (Preferences no nativo) e então valida a sessão.
+ * Retorna false quando checkAuth mandou o usuário embora (sem sessão, sem
+ * permissão) — a tela usa isso para não carregar dados durante o redirect.
+ * IMPORTANTE: chame só a INICIALIZAÇÃO daqui. As funções da página precisam
+ * continuar no escopo global, senão os onclick inline do HTML param de achá-las.
+ */
 async function bootAuth(adminOnly = false, opts = {}) {
     if (window.VapPlatform?.authReady) {
         try { await VapPlatform.authReady; } catch (_) {}
     }
-    checkAuth(adminOnly, opts);
-    return !!(localStorage.getItem('token') && localStorage.getItem('user'));
+    return checkAuth(adminOnly, opts);
 }
 
+/** Retorna true se a sessão vale para esta tela; false se redirecionou. */
 function checkAuth(adminOnly = false, opts = {}) {
     const token = localStorage.getItem('token');
     const user = JSON.parse(localStorage.getItem('user') || 'null');
-    if (!token || !user) { location.replace('index.html'); return; }
+    if (!token || !user) { location.replace('index.html'); return false; }
     if (adminOnly && !user.is_admin) {
         avisoProximaPagina('Acesso restrito a administradores.');
         location.href = 'dashboard.html';
-        return;
+        return false;
     }
     if (opts.superOnly) {
         if (!ehDonoEmpresa(user)) {
             avisoProximaPagina('Acesso restrito ao dono da empresa.');
             location.href = opts.redirectAdmin || 'admin.html';
-            return;
+            return false;
         }
     }
     aplicarSaudacaoUsuario(document.getElementById('userName'), user.nome);
@@ -54,6 +60,7 @@ function checkAuth(adminOnly = false, opts = {}) {
     // para continuar usando o app. Verifica no servidor e, se pendente, mostra o
     // portão bloqueante. Fire-and-forget (não trava o resto do carregamento).
     verificarConsentimentoLGPD();
+    return true;
 }
 
 /** True se é dono/CEO (super_admin do login). 000000 = canteiro, não dono. */
@@ -245,9 +252,19 @@ function instalarGuardaVoltar(fecharCamada, opts = {}) {
     } catch (_) {}
 }
 
+// Sessão morta: derruba a sessão e trava a chamada em vez de devolver undefined.
+// A maioria das telas faz `const r = await fetchWithAuth(...); r.ok` sem checar
+// nulo — devolver undefined viraria TypeError bem no meio do redirect. Com uma
+// promise que nunca resolve, o código de quem chamou simplesmente para e a
+// página sai para o login.
+function encerrarSessaoEParar() {
+    logout();
+    return new Promise(() => {});
+}
+
 async function fetchWithAuth(url, options = {}) {
     const token = localStorage.getItem('token');
-    if (!token) { await logout(); return; }
+    if (!token) return encerrarSessaoEParar();
 
     const headers = { 'Authorization': `Bearer ${token}` };
     if (!(options.body instanceof FormData)) headers['Content-Type'] = 'application/json';
@@ -262,8 +279,7 @@ async function fetchWithAuth(url, options = {}) {
             if (d && d.error) msg401 = d.error;
         } catch (_) {}
         avisoProximaPagina(msg401);
-        await logout();
-        return;
+        return encerrarSessaoEParar();
     }
     return resp;
 }

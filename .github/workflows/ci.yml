@@ -67,6 +67,7 @@ jobs:
           node tests/viagem-pulso-pax.test.js
           node tests/encadeamento-perna.test.js
           node tests/rota-pista.test.js
+          node tests/handlers-inline.test.js
 
       - name: Aplicar schema.sql no Postgres de teste
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f schema.sql

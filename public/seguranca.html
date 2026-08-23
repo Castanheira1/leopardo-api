@@ -189,10 +189,9 @@
 </div>
 
 <script>
-(async function () {
-    const ok = await bootAuth(true);
-    if (!ok) return;
-
+// Escopo GLOBAL de propósito: "Sair", "Buscar" e o fechar do lightbox usam
+// handler inline (onclick), que só enxerga função global. A espera pela sessão
+// durável fica só no boot, no fim do arquivo.
 function iniDatas() {
     const ate = new Date();
     const de = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
@@ -287,9 +286,6 @@ async function carregar() {
         : '<div class="seg-empty">Nenhuma habilitação no período.</div>';
 }
 
-iniDatas();
-carregar();
-
 document.getElementById('listaViagens').addEventListener('click', (e) => {
     const img = e.target.closest('img[data-zoom]');
     if (img) abrirFoto(img.dataset.zoom);
@@ -298,6 +294,13 @@ document.getElementById('listaHab').addEventListener('click', (e) => {
     const img = e.target.closest('img[data-zoom]');
     if (img) abrirFoto(img.dataset.zoom);
 });
+
+// Boot: espera a sessão durável (Preferences no nativo) antes de checar auth.
+(async function () {
+    const ok = await bootAuth(true);
+    if (!ok) return;
+    iniDatas();
+    carregar();
 })();
 </script>
 </body>

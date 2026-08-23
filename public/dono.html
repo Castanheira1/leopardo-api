@@ -1092,9 +1092,11 @@
 </div>
 
 <script>
-(async function () {
-    const ok = await bootAuth(true, { superOnly: true, redirectAdmin: 'admin.html' });
-    if (!ok) return;
+// ATENÇÃO: este bloco roda no escopo GLOBAL de propósito. Os botões do HTML usam
+// handlers inline (onclick="irSecao(...)", onclick="toggleSidebar()"), e handler
+// inline só enxerga função global. Envolver o script inteiro em um IIFE derruba
+// TODOS eles — inclusive o ☰ que abre a lateral com o "Sair da conta" no celular.
+// A espera pela sessão durável fica só no boot, no fim do arquivo.
 
 const SECOES = {
     'sec-visao': { titulo: 'Visão executiva', sub: 'Aderência, custo e operação' },
@@ -1126,7 +1128,7 @@ const ICO = {
     building: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/></svg>',
 };
 
-(function iniUser() {
+function iniUser() {
     try {
         const user = JSON.parse(localStorage.getItem('user') || 'null');
         if (!user) return;
@@ -1140,7 +1142,7 @@ const ICO = {
         const sideName = document.getElementById('userName');
         if (sideName) sideName.textContent = primeiro;
     } catch (_) {}
-})();
+}
 
 function toggleSidebar() {
     document.getElementById('admSidebar').classList.toggle('open');
@@ -1235,12 +1237,12 @@ async function acaoChamado(id, acao) {
     const el = document.getElementById('chamadosMsg');
     if (el) el.textContent = msg;
 }
-(async function badgeChamadosBoot() {
+async function badgeChamadosBoot() {
     try {
         const r = await fetchWithAuth('/api/admin/chamados?status=pendente');
         if (r && r.ok) atualizarBadgeChamados((await r.json()).length);
     } catch (_) {}
-})();
+}
 
 function atualizarSecaoAtiva() {
     const ativa = document.querySelector('.adm-section.active')?.id || 'sec-visao';
@@ -2024,11 +2026,19 @@ async function iniTopoSaude() {
     await pintarHealth();
 }
 
-iniPeriodo();
-iniTopoData();
-iniTopoSaude();
-irSecao('sec-visao');
-instalarGuardaVoltar(() => false);
+// Boot: espera a sessão durável (Preferences no nativo) antes de decidir
+// login x sessão ativa. Só a inicialização fica aqui dentro — as funções
+// continuam globais para os handlers inline do HTML funcionarem.
+(async function () {
+    const ok = await bootAuth(true, { superOnly: true, redirectAdmin: 'admin.html' });
+    if (!ok) return;
+    iniUser();
+    badgeChamadosBoot();
+    iniPeriodo();
+    iniTopoData();
+    iniTopoSaude();
+    irSecao('sec-visao');
+    instalarGuardaVoltar(() => false);
 })();
 </script>
 </body>

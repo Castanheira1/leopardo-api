@@ -725,9 +725,11 @@
 </div>
 
 <script>
-(async function () {
-    const ok = await bootAuth(true);
-    if (!ok) return;
+// ATENÇÃO: este bloco roda no escopo GLOBAL de propósito. Os botões do HTML usam
+// handlers inline (onclick="irSecao(...)", onclick="toggleSidebar()"), e handler
+// inline só enxerga função global. Envolver o script inteiro em um IIFE derruba
+// TODOS eles — inclusive o ☰ que abre a lateral com o botão "Sair" no celular.
+// A espera pela sessão durável fica só no boot, no fim do arquivo.
 
 const ICO = {
     contrato: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>',
@@ -749,7 +751,7 @@ const SECOES = {
 
 let cacheViagens = [];
 
-(function iniUserTopbar() {
+function iniUserTopbar() {
     try {
         const user = JSON.parse(localStorage.getItem('user') || 'null');
         if (!user) return;
@@ -759,7 +761,7 @@ let cacheViagens = [];
         if (el) el.textContent = nome.split(' ')[0];
         if (av) av.textContent = (nome[0] || 'A').toUpperCase();
     } catch (_) {}
-})();
+}
 
 function irSecao(id) {
     document.querySelectorAll('.adm-section').forEach(s => s.classList.remove('active'));
@@ -1206,9 +1208,16 @@ async function carregarTudo() {
     await carregarAnuncios();
 }
 
-iniPeriodo();
-carregarTudo();
-instalarGuardaVoltar(() => false);
+// Boot: espera a sessão durável (Preferences no nativo) antes de decidir
+// login x sessão ativa. Só a inicialização fica aqui dentro — as funções
+// continuam globais para os handlers inline do HTML funcionarem.
+(async function () {
+    const ok = await bootAuth(true);
+    if (!ok) return;
+    iniUserTopbar();
+    iniPeriodo();
+    carregarTudo();
+    instalarGuardaVoltar(() => false);
 })();
 </script>
 </body>
